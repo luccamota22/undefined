@@ -1,0 +1,37 @@
+name: Validate contribution
+
+# pull_request_target runs this file from main, so a pull request cannot change
+# its own check. That is only safe because the pull request is read as git data:
+# never check out, install or run anything from it here, and add no secrets.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  safety:
+    name: safety
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the pull request
+        env:
+          NUMBER: ${{ github.event.pull_request.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          MAINTAINER: ${{ github.event.pull_request.user.login == github.repository_owner && github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          git fetch --no-tags origin "refs/pull/$NUMBER/head"
+          if [ "$MAINTAINER" = true ]; then set -- --maintainer; else set --; fi
+          node scripts/validate.mjs pr "$BASE" "$HEAD" "$@"
