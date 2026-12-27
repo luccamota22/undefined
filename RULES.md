@@ -25,3 +25,5 @@ These rules cover safety and operation only. A contribution can be refused **onl
 They review safety, merge valid contributions in order, maintain the infrastructure, and may remove published content that breaks a safety rule. They do not mix infrastructure and `site/` changes in one pull request.
 
 To report a problem with published content, open an issue. For a vulnerability, use **Security → Report a vulnerability** if it is available, and do not publish the details.
+
+This line should never be merged.
