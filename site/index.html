@@ -63,7 +63,7 @@
     <header><div class="wordmark">undefined<span>.</span></div></header>
     <section class="intro">
       <h1>A small<br><em>beginning.</em></h1>
-      <p>Once there was nothing here. Plant a seed anywhere in the field and watch it become something.</p>
+      <p>Once there was nothing here. Plant a seed anywhere in the field and watch it become something. Then pass the garden on, and let someone else add to it.</p>
     </section>
 
     <section aria-label="Generative garden">
@@ -75,21 +75,24 @@
         <button class="primary" id="plant" type="button" disabled>Plant a seed</button>
         <button id="undo" type="button" disabled>Undo</button>
         <button id="clear" type="button" disabled>Clear field</button>
+        <button id="copy" type="button" disabled>Copy garden link</button>
         <p id="status" role="status" aria-live="polite">0 seeds planted</p>
       </div>
       <noscript>The garden needs JavaScript to grow. No data is saved or sent anywhere.</noscript>
     </section>
-    <footer>Every visit begins anew.</footer>
+    <footer>Nothing is kept here. A garden lives only in its link, for as long as someone passes it on.</footer>
   </main>
 
   <script>
     // Original, self-contained generative botanical drawing.
-    // All state is temporary in browser memory; no requests or storage.
+    // No requests or storage. The garden is written into the page's own address,
+// after the "#", which browsers do not send to the server.
     const canvas = document.getElementById('field');
     const context = canvas.getContext('2d');
     const plantButton = document.getElementById('plant');
     const undoButton = document.getElementById('undo');
     const clearButton = document.getElementById('clear');
+    const copyButton = document.getElementById('copy');
     const status = document.getElementById('status');
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const limit = 24;
@@ -97,6 +100,12 @@
     let width = 0, height = 0, pixelRatio = 1;
     let frame = null;
     let nextId = 1;
+
+    // A garden link is "#g=" and six base-36 digits per seed, in planting order:
+    // two for x, two for y, and two for the id that determines the plant's shape.
+    const steps = 36 * 36 - 1;
+    const snap = (value) => Math.round(value * steps) / steps;
+    const digits = (value) => value.toString(36).padStart(2, '0');
 
     function randomGenerator(seed) {
       let state = seed >>> 0;
@@ -107,8 +116,7 @@
     }
 
     // Each seed has a stable geometry, even after resizing.
-    function makeSeed(x, y, now) {
-      const id = nextId++;
+    function makeSeed(x, y, id, now) {
       const rand = randomGenerator(id * 10271 + 451);
       const branches = [];
       const leaves = [];
@@ -138,7 +146,7 @@
         }
         leaves.push({ x: tipX, y: tipY, flower: true, length: .041 + rand() * .035, delay: .72 });
       }
-      return { x, y, branches, leaves, color, size: .7 + rand() * .45, start: now };
+      return { id, x, y, branches, leaves, color, size: .7 + rand() * .45, start: now };
     }
 
     function background() {
@@ -262,12 +270,53 @@
       plantButton.disabled = count >= limit;
       undoButton.disabled = count === 0;
       clearButton.disabled = count === 0;
+      copyButton.disabled = count === 0;
+    }
+
+    function writeGarden() {
+      const code = seeds.map((seed) =>
+        digits(Math.round(seed.x * steps)) + digits(Math.round(seed.y * steps)) + digits(seed.id)).join('');
+      try {
+        history.replaceState(null, '', '#g=' + code);
+      } catch {
+        // Some browsers limit how often the address may change. The next change retries.
+      }
+    }
+
+    // Returns null when the address holds no garden. A link cut short in transit
+    // still yields the seeds that arrived whole.
+    function readGarden() {
+      const match = /^#g=([0-9a-z]*)$/.exec(window.location.hash);
+      if (!match) return null;
+      return (match[1].match(/.{6}/g) || []).slice(0, limit).map((code) => ({
+        x: parseInt(code.slice(0, 2), 36) / steps,
+        y: parseInt(code.slice(2, 4), 36) / steps,
+        id: parseInt(code.slice(4, 6), 36)
+      }));
+    }
+
+    function openGarden() {
+      const garden = readGarden();
+      const now = performance.now();
+      seeds.length = 0;
+      nextId = 1;
+      // Without a garden in the address, begin with the first seed.
+      for (const { x, y, id } of garden || [{ x: snap(.50), y: snap(.72), id: 1 }]) {
+        // Replay the planting, one seed after another.
+        seeds.push(makeSeed(x, y, id, now + seeds.length * 160));
+        nextId = Math.max(nextId, id % steps + 1);
+      }
+      updateControls();
+      if (garden && garden.length) status.textContent += ' — carried here by its link';
+      queueRender();
     }
 
     function plant(x, y) {
       if (seeds.length >= limit) return;
-      seeds.push(makeSeed(clamp(x, .035, .965), clamp(y, .035, .965), performance.now()));
+      seeds.push(makeSeed(snap(clamp(x, .035, .965)), snap(clamp(y, .035, .965)), nextId, performance.now()));
+      nextId = nextId % steps + 1;
       updateControls();
+      writeGarden();
       queueRender();
     }
 
@@ -284,18 +333,28 @@
         plant(.12 + rand() * .76, .52 + rand() * .39);
       });
       undoButton.addEventListener('click', () => {
-        seeds.pop(); updateControls(); queueRender();
+        seeds.pop(); updateControls(); writeGarden(); queueRender();
       });
       clearButton.addEventListener('click', () => {
-        seeds.length = 0; updateControls(); queueRender();
+        seeds.length = 0; updateControls(); writeGarden(); queueRender();
       });
+      copyButton.addEventListener('click', async () => {
+        writeGarden();
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          status.textContent = 'Link copied. Pass it on.';
+        } catch {
+          status.textContent = 'Copy the address of this page to pass the garden on.';
+        }
+      });
+      window.addEventListener('hashchange', openGarden);
       window.addEventListener('resize', resize);
       motion.addEventListener('change', queueRender);
       resize();
-      plant(.50, .72);
+      openGarden();
     } else {
       status.textContent = 'This browser does not support the drawing surface.';
-      plantButton.disabled = undoButton.disabled = clearButton.disabled = true;
+      plantButton.disabled = undoButton.disabled = clearButton.disabled = copyButton.disabled = true;
     }
   </script>
 </body>
