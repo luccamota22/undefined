@@ -13,7 +13,7 @@ These rules cover safety and operation only. A contribution can be refused **onl
 
 ## Operation
 
-- **O1.** Change only `site/`, and do not use `site/_history/`.
+- **O1.** Change only `site/`, and do not use `site/_history/` or `site/llms.txt`, which publishing generates.
 - **O2.** `site/index.html` must exist.
 - **O3.** At most 2 MB per file, 50 MB and 2,000 files in the site, and 200 changed files per pull request.
 - **O4.** Only the file types and contents accepted by `scripts/validate.mjs`.
