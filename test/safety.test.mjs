@@ -54,6 +54,7 @@ rejects('unknown file types', (r) => r.write('site/x.exe', '1'), /not allowed/);
 rejects('hidden files', (r) => r.write('site/.x.js', '1'), /start with/);
 rejects('odd file names', (r) => r.write('site/a\n::error::b.js', '1'), /may only use/);
 rejects('the reserved history path', (r) => r.write('site/_history/x.html', '1'), /reserved/);
+rejects('the generated llms.txt', (r) => r.write('site/llms.txt', '1'), /reserved/);
 rejects('files that are too large', (r) => r.write('site/x.png', Buffer.alloc(LIMITS.file + 1)), /limit/);
 rejects('text that is not UTF-8', (r) => r.write('site/x.html', Buffer.from([0xff, 0xfe, 0x3c, 0])), /UTF-8/);
 rejects('external scripts', (r) => r.write('site/x.html', '<script defer src="//evil.example/x.js"></script>'), /another site/);
@@ -85,16 +86,21 @@ test('builds the site, its policy and its history', (t) => {
   r.write('README.md', 'not a version');
   r.commit('docs');
   r.write('site/index.html', '\uFEFF<html><script>1</script>two');
+  r.write('site/a/index.html', 'a');
+  r.write('site/a/b.html', 'b');
   r.commit('<b>two</b>');
   const out = join(r.cwd, '_build');
   const read = (p) => readFileSync(join(out, p), 'utf8');
 
   assert.equal(build(r.cwd, out).length, 2);
-  assert.match(read('index.html'), /^<!doctype html><meta http-equiv="Content-Security-Policy"[^>]*>\n<html>/);
+  assert.match(read('index.html'), /^<!doctype html><meta http-equiv="Content-Security-Policy"[^>]*>\n<!-- [^>]*AGENTS\.md -->\n<html>/);
   assert.match(read('index.html'), /two/);
   assert.doesNotMatch(read('_history/1/index.html'), /two/);
   assert.doesNotMatch(read('_history/index.html'), /<b>/);
   assert.equal(JSON.parse(read('_history/versions.json'))[0].path, '_history/1/');
+
+  assert.match(read('llms.txt'), /AGENTS\.md/);
+  assert.deepEqual([...read('sitemap.xml').matchAll(/undefined\/([^<]*)</g)].map((m) => m[1]), ['', 'a/', 'a/b.html', '_history/']);
 
   // Over budget: the current site is still published, the old version is only listed.
   build(r.cwd, out, 0);

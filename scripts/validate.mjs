@@ -22,6 +22,7 @@ export function checkPath(path) {
   const parts = path.split('/');
   if (parts[0] !== 'site' || parts.length < 2) return 'is outside site/';
   if (parts[1] === '_history') return 'uses site/_history, which is reserved for past versions';
+  if (path === 'site/llms.txt') return 'is reserved: publishing generates llms.txt';
   if (!parts.slice(1).every((p) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(p)))
     return 'may only use letters, digits, ".", "_" and "-", and no name may start with "."';
   const ext = extension(path);
