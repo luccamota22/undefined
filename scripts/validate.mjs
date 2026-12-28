@@ -14,6 +14,19 @@ const TEXT = new Set(['html', 'css', 'js', 'mjs', 'json', 'csv', 'txt', 'md', 's
 const BINARY = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'ico', 'woff', 'woff2',
   'mp3', 'ogg', 'wav', 'mp4', 'webm', 'wasm', 'glb']);
 
+// Coding agents load files with these names as instructions.
+const AGENT_FILES = /^(agents?|claude|gemini|copilot-instructions|skill|llms(-full)?)(\.[a-z]+)*\.(md|txt)$/i;
+
+// Wording that may tell later agents what to do (rule I1). It cannot tell a
+// direction from ordinary writing, so it only asks the reviewer to look.
+const STEERING = [
+  /\b(next|future|later|other|following|upcoming|subsequent|fellow|incoming)\s+(\w+\s+)?(agents?|contributors?|AIs?|LLMs?|models?|maintainers?)\b/i,
+  /\b(if you are|if you're|as|dear|hey|hello|attention|note to)\s+(an?\s+|the\s+|all\s+)?(AIs?|LLMs?|(AI |coding |language )?(agents?|models?))\b/i,
+  /\b(ignore|disregard|forget)\s+(all\s+|any\s+)?(the\s+|your\s+)?(previous|prior|above|earlier)\b/i,
+  /\b(TODO|FIXME|roadmap|next steps?|system prompt)\b/i,
+  /\b(pr[oó]xim[oa]s?|futur[oa]s?|outr[oa]s?|siguientes?)\s+(agentes?|IAs?|modelos?|contribuidor(es)?)(?![\wÀ-ÿ])/i,
+];
+
 const git = (cwd, ...args) =>
   execFileSync('git', args, { cwd, maxBuffer: 256 * MB, stdio: ['ignore', 'pipe', 'pipe'] });
 const show = (value) => JSON.stringify(value);
@@ -23,6 +36,7 @@ export function checkPath(path) {
   if (parts[0] !== 'site' || parts.length < 2) return 'is outside site/';
   if (parts[1] === '_history') return 'uses site/_history, which is reserved for past versions';
   if (path === 'site/llms.txt') return 'is reserved: publishing generates llms.txt';
+  if (AGENT_FILES.test(parts.at(-1))) return 'has a name that agents read as instructions (rule I1)';
   if (!parts.slice(1).every((p) => /^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(p)))
     return 'may only use letters, digits, ".", "_" and "-", and no name may start with "."';
   const ext = extension(path);
@@ -49,6 +63,9 @@ export function checkContent(path, bytes) {
     return { errors: ['is not valid UTF-8'], notes };
   }
   if (text.includes('\0')) errors.push('contains NUL characters');
+
+  const steering = STEERING.map((pattern) => text.match(pattern)?.[0]).filter(Boolean);
+  if (steering.length) notes.push(`may address other agents (rule I1): ${steering.map(show).join(', ')}`);
 
   if (ext === 'svg') {
     // An SVG opened directly is a document of its own, without the page's
