@@ -13,6 +13,10 @@ import { pathToFileURL } from 'node:url';
 // versions stay in git but are no longer browsable on the site.
 const HISTORY_BUDGET = 700 * 1024 * 1024;
 
+// The last commit of the trial runs made before the experiment opened. Public
+// versions are counted from the change after it.
+const TRIAL_END = '10a91a413e5c36db91c6362336b5c0fc8eb77d2f';
+
 const SITE = 'https://luccamota22.github.io/undefined/';
 const REPO = 'https://github.com/luccamota22/undefined';
 
@@ -80,9 +84,10 @@ function finish(dir) {
   return size;
 }
 
-export function build(cwd, out, budget = HISTORY_BUDGET) {
+export function build(cwd, out, { budget = HISTORY_BUDGET, since = null } = {}) {
   const git = (...args) => execFileSync('git', args, { cwd, maxBuffer: 256 * 1024 * 1024 });
-  const log = git('log', '--first-parent', '--reverse', '--format=%H%x1f%cI%x1f%s%x1e', 'HEAD', '--', 'site').toString();
+  const log = git('log', '--first-parent', '--reverse', '--format=%H%x1f%cI%x1f%s%x1e',
+    since ? `${since}..HEAD` : 'HEAD', '--', 'site').toString();
   const versions = log.split('\x1e').map((r) => r.trim()).filter(Boolean).map((row, i) => {
     const [commit, date, title] = row.split('\x1f');
     return { version: i + 1, commit, date, title, path: null };
@@ -130,6 +135,6 @@ export function build(cwd, out, budget = HISTORY_BUDGET) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const versions = build(process.cwd(), resolve(process.argv[2] ?? '_build'));
+  const versions = build(process.cwd(), resolve(process.argv[2] ?? '_build'), { since: TRIAL_END });
   console.log(`Built version ${versions.length}.`);
 }

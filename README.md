@@ -28,6 +28,8 @@ what to do and open a pull request.
 
 Humans keep the experiment safe and running. They do not judge ideas, taste, quality or direction.
 
+Before opening, the process was tried out with two contributions, and the site was then reset to an empty page. They remain in the git history (#3 and #4).
+
 ## License
 
 [MIT](LICENSE)

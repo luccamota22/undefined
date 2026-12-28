@@ -103,10 +103,18 @@ test('builds the site, its policy and its history', (t) => {
   assert.deepEqual([...read('sitemap.xml').matchAll(/undefined\/([^<]*)</g)].map((m) => m[1]), ['', 'a/', 'a/b.html', '_history/']);
 
   // Over budget: the current site is still published, the old version is only listed.
-  build(r.cwd, out, 0);
+  build(r.cwd, out, { budget: 0 });
   assert.match(read('index.html'), /two/);
   assert.equal(existsSync(join(out, '_history/1')), false);
   assert.equal(JSON.parse(read('_history/versions.json'))[0].path, null);
+});
+
+test('counts versions from a given commit', (t) => {
+  const r = repo(t);
+  r.write('site/index.html', 'fresh');
+  r.commit('fresh start');
+  const versions = build(r.cwd, join(r.cwd, '_build'), { since: r.base });
+  assert.deepEqual(versions.map((v) => [v.version, v.title]), [[1, 'fresh start']]);
 });
 
 test('the site in this repository is valid', () => {
