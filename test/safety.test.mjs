@@ -95,6 +95,23 @@ test('points the reviewer at text that may steer later agents', (t) => {
   assert.equal(notes.has('site/fine.html'), false);
 });
 
+test('reports what a pull request removes', (t) => {
+  const r = repo(t);
+  r.write('site/a.js', '1\n2\n3\n4\n');
+  r.write('site/b.js', 'b\n');
+  r.write('site/c.png', Buffer.from([0, 1]));
+  r.write('site/d.js', 'd\n');
+  const base = r.commit();
+  r.write('site/a.js', '1\nnew\n');
+  rmSync(join(r.cwd, 'site/b.js'));
+  r.write('site/c.png', Buffer.from([0, 2]));
+  r.write('site/d.js', 'd\nmore\n');
+  r.write('site/e.js', 'e\n');
+  const { errors, removals } = validatePr(r.cwd, base, r.commit());
+  assert.deepEqual(errors, []);
+  assert.deepEqual(removals, ['"site/a.js" loses 3 of its 4 lines', '"site/b.js" is deleted', '"site/c.png" is replaced']);
+});
+
 test('builds the site, its policy and its history', (t) => {
   const r = repo(t);
   r.write('README.md', 'not a version');

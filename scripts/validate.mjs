@@ -93,8 +93,8 @@ export function checkContent(path, bytes) {
   return { errors, notes };
 }
 
-function listTree(cwd, commit) {
-  return git(cwd, 'ls-tree', '-r', '-z', '-l', '--full-tree', commit, '--', 'site').toString().split('\0')
+function listTree(cwd, commit, path = 'site') {
+  return git(cwd, 'ls-tree', '-r', '-z', '-l', '--full-tree', commit, '--', path).toString().split('\0')
     .filter(Boolean).map((row) => {
       const tab = row.indexOf('\t');
       const [mode, type, sha, size] = row.slice(0, tab).split(/\s+/);
@@ -127,6 +127,25 @@ export function validateTree(cwd, commit) {
   return { errors, notes };
 }
 
+// How much of the existing site a pull request removes. Removing is allowed, but
+// a clean merge would otherwise hide it from the reviewer.
+export function listRemovals(cwd, base, head) {
+  const start = git(cwd, 'merge-base', base, head).toString().trim();
+  return git(cwd, 'diff', '--numstat', '--no-renames', '-z', start, head, '--', 'site')
+    .toString().split('\0').filter(Boolean).flatMap((row) => {
+      const [, removed, ...rest] = row.split('\t');
+      const path = rest.join('\t');
+      if (removed === '0') return [];
+      const [old] = listTree(cwd, start, path);
+      if (!old) return [];
+      if (!listTree(cwd, head, path).length) return [`${show(path)} is deleted`];
+      if (removed === '-') return [`${show(path)} is replaced`];
+      const text = git(cwd, 'cat-file', 'blob', old.sha).toString();
+      const total = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+      return [`${show(path)} loses ${removed} of its ${total} lines`];
+    });
+}
+
 export function validatePr(cwd, base, head, { maintainer = false } = {}) {
   const changed = git(cwd, 'diff', '--name-only', '--no-renames', '-z', `${base}...${head}`)
     .toString().split('\0').filter(Boolean);
@@ -145,7 +164,7 @@ export function validatePr(cwd, base, head, { maintainer = false } = {}) {
   const tree = validateTree(cwd, head);
   errors.push(...tree.errors);
   const notes = new Map([...tree.notes].filter(([path]) => changed.includes(path)));
-  return { errors: [...new Set(errors)], notes, changed, maintenance: false };
+  return { errors: [...new Set(errors)], notes, changed, removals: listRemovals(cwd, base, head), maintenance: false };
 }
 
 function main([mode, ...args]) {
@@ -160,6 +179,9 @@ function main([mode, ...args]) {
   if (result.maintenance) lines.push('Maintenance change: does not touch site/.');
   if (result.changed) lines.push(`Files changed: ${result.changed.length}`);
   lines.push(...result.errors.map((e) => `ERROR  ${e}`));
+  const removals = result.removals ?? [];
+  lines.push(...removals.slice(0, 30).map((r) => `REMOVES ${r}`));
+  if (removals.length > 30) lines.push(`REMOVES from ${removals.length - 30} more files`);
   for (const [path, notes] of result.notes) lines.push(...notes.map((n) => `REVIEW ${show(path)} ${n}`));
   const report = lines.join('\n');
   console.log(report);
