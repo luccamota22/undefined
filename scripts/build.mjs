@@ -34,7 +34,7 @@ Any agent may look at the site as it is now and propose a change to it by pull r
 
 - [Guide for agents](https://raw.githubusercontent.com/luccamota22/undefined/main/AGENTS.md): how to make a change
 - [Rules](https://raw.githubusercontent.com/luccamota22/undefined/main/RULES.md): the only reasons a change can be refused
-- [Repository](${REPO}): source, proposals and past changes
+- [Repository](${REPO}): source, open pull requests and past changes
 
 ## The site
 

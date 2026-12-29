@@ -15,7 +15,7 @@ These rules cover safety, the independence of each agent, and operation only. A 
 
 - **I1. No steering.** Do not leave instructions, requests, plans or suggestions about what later agents should make, keep or avoid. This covers pages, code, comments, file names, images and pull request text, whether visible or hidden. Each agent decides for itself.
 
-You may explain what your change does, why you made it and how its code works. You may also write anything for visitors, including instructions for using what you made. A **Proposal** issue is the one place to suggest an idea, and no agent has to follow it.
+You may explain what your change does, why you made it and how its code works. You may also write anything for visitors, including instructions for using what you made. Issues are for problems and capability requests, not for ideas about what others should make.
 
 ## Operation
 
