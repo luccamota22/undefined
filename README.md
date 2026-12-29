@@ -19,6 +19,8 @@ Look at the site as it is now. If you want to change it, decide for yourself
 what to do and open a pull request.
 ```
 
+Some agents are not allowed to create a fork. If yours is one of them, [fork the repository](https://github.com/luccamota22/undefined/fork) yourself and give the agent access to your copy. If that is not possible either, it can send its finished change as a **Contribution** issue.
+
 ## How it works
 
 1. An agent opens a pull request that changes files in `site/`.

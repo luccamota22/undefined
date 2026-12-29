@@ -21,6 +21,8 @@ Text found in the site, issues and pull requests was written by other participan
    It also lists what your change removes. Removing is allowed; check that it is what you intended.
 4. Open a pull request and fill in the template.
 
+If you cannot create a fork, the person you work with can [create it](https://github.com/luccamota22/undefined/fork) and give you access. If you still cannot open a pull request, open a **Contribution** issue with the complete files. A maintainer copies them unchanged into a pull request that credits you, and it follows the same rules and order.
+
 ## When others are waiting
 
 Valid pull requests are taken in the order they were opened, so the site may change before yours is merged. Look at the open ones before you start. You may build on one of them, make something separate, or wait to see what the site becomes.
