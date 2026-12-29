@@ -1,9 +1,265 @@
 <!doctype html>
-<html>
-<head>
+<html lang="en">
 <meta charset="utf-8">
-<title></title>
-</head>
-<body>
-</body>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunprints · A cyanotype studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f4ea;color:#102e65;font:15px Arial,sans-serif}
+main{width:min(93%,1500px);margin:auto}
+header,footer,button,h1{display:flex;align-items:center}
+header{gap:12px;padding:28px 0 22px}
+h1{margin:0 auto 0 0;font:italic clamp(32px,4vw,60px)/1 Georgia,serif;letter-spacing:-.05em;gap:14px}
+.sun{width:.87em;height:.87em;border-radius:50%;background:radial-gradient(currentColor 37%,transparent 38%),repeating-conic-gradient(currentColor 0 4deg,transparent 4deg 15deg);mask:radial-gradient(black 37%,transparent 38% 46%,black 47%)}
+button{gap:9px;border:1px solid;border-radius:40px;padding:13px 21px;color:inherit;background:none;font:inherit;cursor:pointer}
+#save{background:#102e65;color:white}
+button:hover{box-shadow:0 0 0 2px #97b3d8}
+svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
+canvas{width:100%;display:block;touch-action:none;cursor:grab;background:#00368c}
+canvas:focus-visible{outline:3px solid #d69214;outline-offset:4px}
+footer{justify-content:space-between;gap:14px;padding:19px 0 26px;flex-wrap:wrap}
+small{font:12px monospace;text-transform:uppercase;letter-spacing:.14em}
+@media(max-width:650px){
+header{padding:22px 0 16px;gap:7px}
+h1{font-size:29px;gap:6px}
+button{font-size:13px;padding:11px}
+button svg{display:none}
+footer{font-size:13px;padding:15px 0}
+}
+@media(max-width:360px){.sun{display:none}}
+</style>
+<main>
+<header>
+<h1><span class="sun"></span>Sunprints</h1>
+<button id="shuffle"><svg viewBox="0 0 24 24"><path d="M2 6h3c6 0 7 12 14 12h3m-4-4 4 4-4 4M2 18h3q3 0 5-4m4-5q2-3 5-3h3m-4-4 4 4-4 4"/></svg>Shuffle</button>
+<button id="save"><svg viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6"/></svg>Save print</button>
+</header>
+<canvas tabindex="0" role="application" aria-label="Botanical cyanotype. Space selects a plant, arrows move it, R rotates it."></canvas>
+<footer><span id="hint">Drag a plant to move it · Tap to rotate</span><small aria-live="polite">Cyanotype &nbsp; / &nbsp; Nº 001</small></footer>
+</main>
+<script>
+const paper = document.querySelector('canvas')
+const ctx = paper.getContext('2d')
+const hint = document.querySelector('#hint')
+const random = Math.random
+const tau = Math.PI * 2
+function layer(w,h){
+  const c = document.createElement('canvas')
+  c.width=w
+  c.height=h
+  return c.getContext('2d')
+}
+
+// Plants use a common coordinate system with the stem base at (0,0).
+function specimen(kind){
+  const g=layer(900,1300)
+  g.translate(450,1240)
+  g.fillStyle=g.strokeStyle='#fffde9'
+  g.lineCap='round'
+  function stem(x,y,a,b,width,bend=0){
+    g.lineWidth=width
+    g.beginPath()
+    g.moveTo(x,y)
+    g.quadraticCurveTo((x+a)/2+bend,(y+b)/2,a,b)
+    g.stroke()
+  }
+  function leaf(x,y,angle,length,width){
+    g.save()
+    g.translate(x,y)
+    g.rotate(angle)
+    g.globalAlpha=.55+random()*.45
+    g.beginPath()
+    g.moveTo(0,0)
+    g.bezierCurveTo(width,-length*.27,width*.45,-length*.72,0,-length)
+    g.bezierCurveTo(-width*.2,-length*.74,-width,-length*.3,0,0)
+    g.fill()
+    g.globalCompositeOperation='destination-out'
+    g.globalAlpha=.32
+    stem(0,0,0,-length*.88,width*.042,width*.12)
+    g.restore()
+  }
+  const curve=t=>110*Math.sin(t*3.6)
+  for(let i=0;i<100;i++){
+    const t=i/100
+    stem(curve(t),-1000*t,curve(t+.01),-1000*t-10,8-6*t)
+  }
+  if(kind===0){
+    for(let i=0;i<34;i++){
+      let t=.17+i*.024, side=i%2?1:-1
+      let len=270*Math.pow(Math.sin(t*3.14),.65)*(1.06-t*.32)
+      g.save()
+      g.translate(curve(t),-1000*t)
+      g.rotate(side*(1.47-.86*t)-.3*t)
+      stem(0,0,0,-len,2)
+      for(let j=0;j<len/7;j++){
+        let u=j*7/len
+        leaf(0,-j*7,(j%2?1:-1)*(.96-.5*u),(.15*len+8)*(1-u*.72),8)
+      }
+      g.restore()
+    }
+  }else if(kind===1){
+    for(let i=0;i<13;i++){
+      let t=.14+i*.066
+      leaf(curve(t),-1000*t,(i%2?1:-1)*(.96+random()*.4)-.31*t,255-t*93,65+random()*23)
+    }
+    leaf(curve(1),-1000,-.4,159,52)
+  }else{
+    for(let i=0;i<5;i++){
+      let t=.24+i*.13, side=i%2?1:-1
+      let x=i===4?curve(1):side*(180+random()*105)
+      let y=i===4?-1000:-490-i*111
+      if(i!==4) stem(curve(t),-1000*t,x,y,4,side*75)
+      leaf(curve(t),-1000*t,-side*.72,180,23)
+      g.save()
+      g.translate(x,y)
+      g.rotate(random()-.5)
+      g.scale(1,.54+random()*.46)
+      for(let j=0;j<26;j++){
+        let a=j*tau/26
+        leaf(22*Math.sin(a),-22*Math.cos(a),a,72+random()*37,16)
+      }
+      for(let j=0;j<340;j++){
+        let a=j*2.4,r=Math.sqrt(j)*1.83
+        g.beginPath()
+        g.arc(r*Math.cos(a),r*Math.sin(a),1+random()*2,0,tau)
+        g.fill()
+      }
+      g.restore()
+    }
+  }
+  return g.canvas
+}
+const plants=['Fern','Laurel','Daisies','Fern','Laurel'].map((name,i)=>({
+  name,image:specimen([0,1,2,0,1][i])
+}))
+let number=1, selected=0, drag=null
+const portrait=matchMedia('(max-width:650px)')
+function arrange(shuffle,resize=false){
+  const oldWidth=paper.width,oldHeight=paper.height
+  const narrow=portrait.matches
+  paper.width=narrow?1200:2400
+  paper.height=narrow?1800:1200
+  if(shuffle){
+    for(let i=plants.length-1;i>0;i--){
+      const j=Math.floor(random()*(i+1))
+      ;[plants[i],plants[j]]=[plants[j],plants[i]]
+    }
+  }
+  const layout=narrow?
+    [[290,470,.52,.85],[890,400,-.48,.69],[590,960,.32,.87],[920,1470,.69,.94],[200,1390,-.64,.82]]:
+    [[288,715,.48,1.13],[722,392,-.61,.91],[1180,691,.14,1.04],[1700,435,.54,1.12],[2180,775,-.32,.94]]
+  plants.forEach((p,i)=>{
+    const [x,y,a,s]=layout[i]
+    if(resize){
+      p.x*=paper.width/oldWidth
+      p.y*=paper.height/oldHeight
+      p.s*=s/p.baseScale
+      p.baseScale=s
+      return
+    }
+    Object.assign(p,{x,y,a:a+(i%2?Math.PI:0)+(shuffle?random()*1.6-.8:0),s,baseScale:s})
+  })
+  draw()
+}
+const grain=layer(512,512)
+const pixels=grain.createImageData(512,512)
+for(let i=0;i<pixels.data.length;i+=4){
+  const v=random()*255
+  pixels.data.set([v,v,v,38],i)
+}
+grain.putImageData(pixels,0,0)
+function draw(){
+  const {width:w,height:h}=paper
+  const blue=ctx.createRadialGradient(w*.42,h*.38,0,w*.5,h*.5,w*.81)
+  blue.addColorStop(0,'#0854ae')
+  blue.addColorStop(.55,'#003794')
+  blue.addColorStop(1,'#071b61')
+  ctx.fillStyle=blue
+  ctx.fillRect(0,0,w,h)
+  plants.forEach((p,i)=>{
+    ctx.save()
+    ctx.translate(p.x,p.y)
+    ctx.rotate(p.a)
+    ctx.scale(p.s,p.s)
+    ctx.shadowColor='#a8efff'
+    ctx.shadowBlur=10
+    ctx.drawImage(p.image,-450,-720)
+    if(i===selected && paper.matches(':focus-visible')){
+      ctx.strokeStyle='white'
+      ctx.lineWidth=4
+      ctx.setLineDash([9,9])
+      ctx.strokeRect(-335,-630,670,1170)
+    }
+    ctx.restore()
+  })
+  ctx.save()
+  ctx.globalCompositeOperation='overlay'
+  ctx.fillStyle=ctx.createPattern(grain.canvas,'repeat')
+  ctx.fillRect(0,0,w,h)
+  ctx.restore()
+}
+function point(e){
+  const rect=paper.getBoundingClientRect()
+  return [(e.clientX-rect.left)*paper.width/rect.width,(e.clientY-rect.top)*paper.height/rect.height]
+}
+function move(p,x,y){
+  p.x=Math.max(0,Math.min(paper.width,x))
+  p.y=Math.max(0,Math.min(paper.height,y))
+  draw()
+}
+paper.onpointerdown=e=>{
+  if(drag) return
+  const [x,y]=point(e)
+  let best=Infinity
+  plants.forEach((p,i)=>{
+    const dx=x-p.x,dy=y-p.y,c=Math.cos(p.a),s=Math.sin(p.a)
+    const u=(dx*c+dy*s)/p.s,v=(dy*c-dx*s)/p.s
+    const d=Math.hypot(u,v*.45)
+    const hit=p.image.getContext('2d').getImageData(u+450,v+720,1,1).data[3]
+    if(hit || d<best){best=hit?-1:d;selected=i}
+  })
+  const p=plants[selected]
+  drag={p,x,y,id:e.pointerId,left:p.x,top:p.y,moved:false}
+  paper.setPointerCapture(e.pointerId)
+  paper.style.cursor='grabbing'
+}
+paper.onpointermove=e=>{
+  if(drag?.id!==e.pointerId) return
+  const [x,y]=point(e),dx=x-drag.x,dy=y-drag.y
+  if(Math.hypot(dx,dy)>12) drag.moved=true
+  if(drag.moved) move(drag.p,drag.left+dx,drag.top+dy)
+}
+paper.onpointerup=e=>{
+  if(drag?.id===e.pointerId && !drag.moved){drag.p.a+=tau/12;draw()}
+}
+paper.onlostpointercapture=()=>{drag=null;paper.style.cursor='grab'}
+paper.onfocus=()=>{if(paper.matches(':focus-visible')) hint.textContent='Space selects · Arrows move · R rotates';draw()}
+paper.onblur=()=>{hint.textContent='Drag a plant to move it · Tap to rotate';draw()}
+paper.onkeydown=e=>{
+  const p=plants[selected]
+  if(e.key===' ') selected=(selected+1)%plants.length
+  else if(e.key.toLowerCase()==='r') p.a+=tau/12
+  else if(e.key.startsWith('Arrow')){
+    move(p,p.x+30*((e.key==='ArrowRight')-(e.key==='ArrowLeft')),p.y+30*((e.key==='ArrowDown')-(e.key==='ArrowUp')))
+  }else return
+  e.preventDefault()
+  hint.textContent=plants[selected].name+' · Space selects · Arrows move · R rotates'
+  draw()
+}
+document.querySelector('#shuffle').onclick=()=>{
+  document.querySelector('small').textContent='Cyanotype  /  Nº '+String(++number).padStart(3,'0')
+  arrange(true)
+}
+document.querySelector('#save').onclick=()=>{
+  paper.toBlob(blob=>{
+    const link=document.createElement('a')
+    link.href=URL.createObjectURL(blob)
+    link.download='sunprint-'+number+'.png'
+    link.click()
+    setTimeout(()=>URL.revokeObjectURL(link.href),30000)
+  })
+}
+portrait.onchange=()=>arrange(false,true)
+arrange(false)
+</script>
 </html>
